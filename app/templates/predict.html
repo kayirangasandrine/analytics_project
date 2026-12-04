@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Predict{% endblock %}
+
+{# Form fields: name, label, unit, placeholder, step, min, max, icon #}
+{% set fields = [
+    ("Temperature",   "Temperature",    "°C",          "e.g. 21.6",    "any",      "-10", "60",   "bi-thermometer-half"),
+    ("Humidity",      "Humidity",       "%",           "e.g. 24.39",   "any",      "0",   "100",  "bi-droplet"),
+    ("Light",         "Light",          "Lux",         "e.g. 473",     "any",      "0",   "5000", "bi-lightbulb"),
+    ("CO2",           "CO2",            "ppm",         "e.g. 812",     "any",      "0",   "5000", "bi-wind"),
+    ("HumidityRatio", "Humidity Ratio", "kg/kg",       "e.g. 0.00389", "any",      "0",   "0.05", "bi-moisture"),
+] %}
+
+{% block content %}
+<section class="section page-header">
+    <div class="container">
+        <div class="row g-4 justify-content-center">
+
+            <!-- ============ HEADER ============ -->
+            <div class="col-lg-10 text-center">
+                <span class="eyebrow"><i class="bi bi-cpu me-1"></i> Live model</span>
+                <h1 class="section-title mt-3">Occupancy Prediction</h1>
+                <p class="text-muted mx-auto" style="max-width: 560px;">
+                    Enter the five sensor readings below and the model will predict whether the room is occupied.
+                </p>
+            </div>
+
+            {% if not model_ready %}
+            <div class="col-lg-10">
+                <div class="alert alert-warning rounded-4">
+                    <i class="bi bi-exclamation-triangle me-1"></i>
+                    The model file was not found on the server. Run <code>notebook/Model_training.ipynb</code>
+                    to create <code>models/best_occupancy_model.joblib</code>, then restart the app.
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- ============ FORM ============ -->
+            <div class="col-lg-6">
+                <div class="glass-card form-card p-4 p-md-5">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+                        <h2 class="h5 mb-0">Sensor values</h2>
+                        <div class="d-flex gap-2">
+                            <!-- Example values are real rows from the training data -->
+                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill"
+                                    data-example='{"Temperature":21.6,"Humidity":24.39,"Light":473,"CO2":812,"HumidityRatio":0.003888}'>
+                                Example: occupied
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill"
+                                    data-example='{"Temperature":19.945,"Humidity":18.84,"Light":0,"CO2":436.5,"HumidityRatio":0.002707}'>
+                                Example: empty
+                            </button>
+                        </div>
+                    </div>
+
+                    <form id="predict-form" method="POST" action="{{ url_for('predict_page') }}" novalidate>
+                        {% for name, label, unit, placeholder, step, min, max, icon in fields %}
+                        <div class="mb-3">
+                            <label for="{{ name }}" class="form-label fw-semibold">
+                                <i class="bi {{ icon }} text-primary me-1"></i> {{ label }}
+                                <span class="text-muted fw-normal">({{ unit }})</span>
+                            </label>
+                            <input type="number" class="form-control form-control-lg {% if errors.get(name) %}is-invalid{% endif %}"
+                                   id="{{ name }}" name="{{ name }}" placeholder="{{ placeholder }}"
+                                   step="{{ step }}" min="{{ min }}" max="{{ max }}" required
+                                   value="{{ form_values.get(name, '') }}">
+                            <div class="invalid-feedback" data-error-for="{{ name }}">
+                                {{ errors.get(name) or "Please enter a value between " ~ min ~ " and " ~ max ~ "." }}
+                            </div>
+                        </div>
+                        {% endfor %}
+
+                        <button type="submit" id="predict-btn" class="btn btn-primary btn-lg w-100 rounded-pill mt-2">
+                            <span class="btn-label"><i class="bi bi-magic me-1"></i> Predict Occupancy</span>
+                            <span class="btn-loading d-none">
+                                <span class="spinner-border spinner-border-sm me-2"></span> Predicting...
+                            </span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- ============ RESULT ============ -->
+            <div class="col-lg-4">
+                <div id="result-area" class="h-100">
+
+                    {# Result rendered by the server (used when JavaScript is turned off) #}
+                    {% if errors.get('_general') %}
+                    <div class="alert alert-danger rounded-4">{{ errors['_general'] }}</div>
+                    {% elif result %}
+                    <div class="result-card {{ 'occupied' if result.prediction == 1 else 'unoccupied' }}">
+                        <div class="result-icon"><i class="bi {{ 'bi-person-fill-check' if result.prediction == 1 else 'bi-house-dash' }}"></i></div>
+                        <div class="small text-uppercase fw-semibold opacity-75">Prediction</div>
+                        <div class="result-label">{{ result.label }}</div>
+                        {% if result.confidence is not none %}
+                        <div class="small opacity-75">Model confidence: {{ "%.1f"|format(result.confidence * 100) }}%</div>
+                        {% endif %}
+                        <p class="mt-3 mb-0">{{ result.advice }}</p>
+                        {% if result.outside_training_range %}
+                        <p class="small mt-3 mb-0 opacity-75">
+                            <i class="bi bi-info-circle"></i> Outside the range seen in training:
+                            {{ result.outside_training_range|join(", ") }}. This prediction is less reliable.
+                        </p>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    <div class="result-placeholder">
+                        <i class="bi bi-house-gear"></i>
+                        <p class="mb-0">Your prediction will appear here.</p>
+                    </div>
+                    {% endif %}
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+</section>
+{% endblock %}
