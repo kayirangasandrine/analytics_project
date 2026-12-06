@@ -1,8 +1,15 @@
 # **Smart Home Occupancy Detection Using Machine Learning for Energy Management**
 
 **Student:** Sandrine Kayiranga Uwamahoro (skayiran)
+
 **Course:** 04-638 A, Programming for Data Analytics · Carnegie Mellon University Africa
+
 **Repository:** https://github.com/kayirangasandrine/analytics_project
+**Live website:** **https://analytics-project-zn6k.onrender.com/**
+
+> 🌐 **Try it online, no installation needed:** open the [live website](https://analytics-project-zn6k.onrender.com/),
+> go to **Predict** and click an **Example** button. It is hosted on Render's free plan, so the **first visit after a
+> quiet period can take up to a minute** while the server wakes up. After that it responds normally.
 
 This project predicts whether a room is **occupied (1)** or **unoccupied (0)** from five environmental sensor readings:
 temperature, humidity, light, CO2 and humidity ratio. A Flask website uses the trained model to recommend energy-saving
@@ -35,8 +42,17 @@ Essential appliances such as the refrigerator are never affected.
 
 ## 1. Quick start
 
-The trained model (`models/final_model.pkl`) and the data are already in the repository, so you can run the website
-straight after cloning. There is **no need to train anything first**.
+**Just want to see it?** Use the deployed version at **https://analytics-project-zn6k.onrender.com/**. Nothing to install.
+
+| Page | Live link |
+|---|---|
+| Home | https://analytics-project-zn6k.onrender.com/ |
+| Predict | https://analytics-project-zn6k.onrender.com/predict |
+| Batch | https://analytics-project-zn6k.onrender.com/batch |
+| Health check | https://analytics-project-zn6k.onrender.com/health |
+
+**To run it on your own computer**, follow the steps below. The trained model (`models/final_model.pkl`) and the data
+are already in the repository, so you can run the website straight after cloning. There is **no need to train anything first**.
 
 ```bash
 git clone https://github.com/kayirangasandrine/analytics_project.git
@@ -128,7 +144,8 @@ Two words are used below:
 - An **image** is a packaged snapshot of the app: Python, the packages, the code and the model. You **build** it once.
 - A **container** is a running copy of an image. You **run** it, stop it and start it again.
 
-Running the app in Docker is **not** the same as putting it online. It still runs only on your own computer.
+Running the app in Docker on your computer is **not** the same as putting it online: it runs only on your own machine.
+The public version is deployed separately on Render: https://analytics-project-zn6k.onrender.com/
 
 ### How it works
 
@@ -327,7 +344,8 @@ The app loads the saved model `models/final_model.pkl` **once, when it starts**,
 saved pipeline. The app never trains anything; to change the model, retrain it (section 7) and restart the app
 (or build the Docker image again).
 
-In the addresses below, use **http://127.0.0.1:8000** without Docker or **http://localhost:5000** with Docker.
+In the addresses below, use **http://127.0.0.1:8000** without Docker, **http://localhost:5000** with Docker, or
+**https://analytics-project-zn6k.onrender.com** for the live website.
 
 ### Pages
 
@@ -366,7 +384,8 @@ Status codes: **200** prediction returned, **400** missing/invalid values (the `
 
 ### Test the API from the terminal
 
-Replace `http://127.0.0.1:8000` with `http://localhost:5000` if you use Docker.
+Replace `http://127.0.0.1:8000` with `http://localhost:5000` if you use Docker, or with
+`https://analytics-project-zn6k.onrender.com` to test the live website.
 On Windows PowerShell 5, type `curl.exe` instead of `curl`.
 
 ```bash
@@ -624,6 +643,7 @@ consecutive "empty" predictions and keep a manual override.
 |---|---|
 | The page has no styling or photos | Your browser could not reach the internet (Bootstrap, icons, font and photos load from CDNs). Check the connection. |
 | Excel upload says the file could not be read | Save the file as `.xlsx` (not `.xls`), or save it as `.csv`. |
+| The live website takes a long time to open | Render's free plan puts the server to sleep when nobody uses it. Wait up to a minute for the first page; later pages are fast. |
 
 ---
 
