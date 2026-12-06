@@ -5,6 +5,7 @@
 **Course:** 04-638 A, Programming for Data Analytics · Carnegie Mellon University Africa
 
 **Repository:** https://github.com/kayirangasandrine/analytics_project
+
 **Live website:** **https://analytics-project-zn6k.onrender.com/**
 
 > 🌐 **Try it online, no installation needed:** open the [live website](https://analytics-project-zn6k.onrender.com/),
