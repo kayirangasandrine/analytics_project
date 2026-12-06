@@ -115,3 +115,42 @@ class OccupancyPredictor:
             result["probability_occupied"] = round(float(probability), 4)
 
         return result
+
+    def predict_table(self, table):
+        """
+        Predict occupancy for every row of a table (one row per house/room), e.g. an uploaded CSV.
+
+        The table must contain the five feature columns; any other columns (such as a house ID)
+        are kept. Returns a copy of the table with four columns added:
+        Prediction (1/0), Status, Probability occupied and Recommendation, plus Error, which explains
+        why a row could not be predicted. A bad row never stops the other rows from being predicted.
+        """
+        results = table.copy()
+        valid_rows = {}          # row position -> checked values
+        errors = [""] * len(table)
+
+        for position, row in enumerate(table[FEATURES].to_dict(orient="records")):
+            values, row_errors = self._validator.validate_input(row)
+            if row_errors:
+                errors[position] = "; ".join(f"{name}: {message}" for name, message in row_errors.items())
+            else:
+                valid_rows[position] = values
+
+        predictions = [None] * len(table)
+        probabilities = [None] * len(table)
+        if valid_rows:
+            # All valid rows go through the loaded model in ONE call (fast, even for thousands of rows)
+            input_df = pd.DataFrame(list(valid_rows.values()), columns=FEATURES)
+            predicted = self._model.predict(input_df)
+            proba = (self._model.predict_proba(input_df)[:, 1]
+                     if hasattr(self._model, "predict_proba") else [None] * len(input_df))
+            for position, label, probability in zip(valid_rows, predicted, proba):
+                predictions[position] = int(label)
+                probabilities[position] = None if probability is None else round(float(probability), 4)
+
+        results["Prediction"] = pd.array(predictions, dtype="Int64")      # Int64 allows empty cells
+        results["Status"] = [STATUS.get(p, "") if p is not None else "" for p in predictions]
+        results["Probability occupied"] = probabilities
+        results["Recommendation"] = [RECOMMENDATIONS.get(p, "") if p is not None else "" for p in predictions]
+        results["Error"] = errors
+        return results

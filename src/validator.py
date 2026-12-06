@@ -18,7 +18,9 @@ class DataValidator:
         Check one sensor value.
         Returns (number, None) if it is valid, or (None, error_message) if not.
         """
-        if raw_value is None or str(raw_value).strip() == "":
+        # An empty cell in an uploaded CSV/Excel file arrives as NaN, so treat it as missing too
+        is_nan = isinstance(raw_value, float) and math.isnan(raw_value)
+        if raw_value is None or is_nan or str(raw_value).strip() == "":
             return None, "This value is required."
 
         # True/False would silently become 1.0/0.0, so reject them explicitly

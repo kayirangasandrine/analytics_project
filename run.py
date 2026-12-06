@@ -5,7 +5,7 @@ Start the website:
 
 Then open http://127.0.0.1:8000 in a browser.
 
-The app loads models/final_model.pkl, which is created by notebooks/exploratory_analysis.ipynb.
+The app loads models/final_model.pkl, was created by notebooks/exploratory_analysis.ipynb.
 """
 from app.main import app
 

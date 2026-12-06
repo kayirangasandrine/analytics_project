@@ -128,6 +128,20 @@ saved pipeline. The app never trains anything; to change the model, re-run the n
 | GET | `/predict` | Prediction page (form) |
 | POST | `/predict` | JSON API: the five sensor values in, the prediction out (used by the form) |
 | GET | `/health` | `{"status": "healthy", "model_loaded": true}` |
+| GET | `/batch` | Batch prediction page: upload a CSV or Excel file |
+| POST | `/batch` | The uploaded file in, a prediction for every row out (table, summary and CSV download) |
+| GET | `/batch/template` | Download a CSV template (`app/static/batch_template.csv`): 10 example houses with the five required columns |
+
+### Batch prediction (many houses at once)
+
+The **Batch** page predicts occupancy for many houses or rooms in one go. Upload a `.csv` or `.xlsx` file
+(up to 5 MB and 10,000 rows) with one row per house and the five columns `Temperature`, `Humidity`, `Light`, `CO2`
+and `HumidityRatio`. Column names are matched loosely (`humidity ratio` or `co2` also work), and other columns,
+such as a house name, are kept. Every row is checked by `DataValidator`, and all valid rows are predicted in one call
+to the loaded model (`OccupancyPredictor.predict_table()`). A row with a missing or impossible value is marked
+"Not predicted" with the reason, and the other rows are still predicted. The page shows a summary and the first
+200 rows; **Download all results (CSV)** gives every row with `Prediction`, `Status`, `Probability occupied`,
+`Recommendation` and `Error`. The uploaded file is read in memory and never saved on the server.
 
 Status codes: **200** prediction returned, **400** missing/invalid values (the `fields` key says which),
 **503** model not loaded, **500** unexpected error.
@@ -164,11 +178,11 @@ POST /predict {"Temperature": "hot", "Humidity": 150, "Light": -5, "HumidityRati
 python -m pytest -v
 ```
 
-`tests/test_pipeline.py` has 22 tests. They cover valid input, missing values, invalid numbers, the `clean_dataset()` function,
+`tests/test_pipeline.py` has 28 tests. They cover valid input, missing values, invalid numbers, the `clean_dataset()` function,
 the evaluation (baseline F1 = 0, best-model selection), saving and loading the model, the `OccupancyPredictor` class
-(output format, real occupied/empty rows, missing model file) and every Flask route, including a check that the API's
+(output format, real occupied/empty rows, missing model file), every Flask route and batch uploads (CSV, Excel, bad rows, missing columns), including a check that the API's
 answers match predictions made directly with `final_model.pkl`.
-Last run: **22 passed**.
+Last run: **28 passed**.
 
 ## 8. Method and results
 

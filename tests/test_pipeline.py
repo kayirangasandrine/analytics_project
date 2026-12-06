@@ -4,6 +4,7 @@ predictions and the Flask API. Run from the project folder with:
 
     pytest
 """
+import io
 import math
 import sys
 from pathlib import Path
@@ -214,7 +215,69 @@ def test_api_uses_the_saved_model_file(client):
     assert client.post("/predict", json=EMPTY_ROW).get_json()["prediction"] == expected
 
 
-def test_only_the_four_routes_exist(client):
+def test_only_the_expected_routes_exist(client):
     routes = {(rule.rule, method) for rule in app.url_map.iter_rules() if rule.endpoint != "static"
               for method in rule.methods - {"HEAD", "OPTIONS"}}
-    assert routes == {("/", "GET"), ("/predict", "GET"), ("/predict", "POST"), ("/health", "GET")}
+    assert routes == {("/", "GET"), ("/predict", "GET"), ("/predict", "POST"), ("/health", "GET"),
+                      ("/batch", "GET"), ("/batch", "POST"), ("/batch/template", "GET")}
+
+
+# ----------------------------- Batch prediction -----------------------------
+
+def upload(client, content, filename):
+    """POST a file to /batch the way the upload form does."""
+    return client.post("/batch", data={"file": (io.BytesIO(content), filename)},
+                       content_type="multipart/form-data")
+
+
+def test_predict_table_predicts_good_rows_and_explains_bad_ones(predictor):
+    table = pd.DataFrame([{"House": "A", **OCCUPIED_ROW}, {"House": "B", **EMPTY_ROW},
+                          {"House": "C", **{**EMPTY_ROW, "Humidity": 150}}])
+    results = predictor.predict_table(table)
+    assert results["House"].tolist() == ["A", "B", "C"]                    # extra columns are kept
+    assert results["Status"].tolist() == ["Occupied", "Unoccupied", ""]
+    assert results["Error"].iloc[2].startswith("Humidity:")
+    # Same answers as predicting the rows one by one
+    assert results["Probability occupied"].iloc[0] == predictor.predict(OCCUPIED_ROW)["probability_occupied"]
+
+
+def test_batch_page_loads(client):
+    assert client.get("/batch").status_code == 200
+
+
+def test_csv_upload_predicts_every_row(client):
+    csv = pd.DataFrame([OCCUPIED_ROW, EMPTY_ROW, {**EMPTY_ROW, "CO2": ""}]).to_csv(index=False).encode()
+    response = upload(client, csv, "houses.csv")
+    page = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert "Results for" in page and "houses_predictions.csv" in page
+    assert page.count(">Occupied</span>") == 1 and page.count(">Unoccupied</span>") == 1
+    assert "Not predicted" in page and "CO2: This value is required." in page
+
+
+def test_excel_upload_with_loose_column_names(client):
+    table = pd.DataFrame([OCCUPIED_ROW]).rename(columns={"HumidityRatio": "humidity ratio", "CO2": "co2"})
+    buffer = io.BytesIO()
+    table.to_excel(buffer, index=False)
+    response = upload(client, buffer.getvalue(), "houses.xlsx")
+    assert response.status_code == 200
+    assert ">Occupied</span>" in response.get_data(as_text=True)
+
+
+def test_upload_problems_are_reported(client):
+    missing_column = pd.DataFrame([OCCUPIED_ROW]).drop(columns="Light").to_csv(index=False).encode()
+    response = upload(client, missing_column, "houses.csv")
+    assert response.status_code == 400 and "Missing column(s): Light" in response.get_data(as_text=True)
+
+    response = upload(client, b"some text", "notes.txt")
+    assert response.status_code == 400 and "Please upload a .csv or .xlsx" in response.get_data(as_text=True)
+
+    response = client.post("/batch", data={}, content_type="multipart/form-data")
+    assert response.status_code == 400
+
+
+def test_template_can_be_uploaded_as_it_is(client):
+    template = client.get("/batch/template")
+    assert template.status_code == 200 and "attachment" in template.headers["Content-Disposition"]
+    response = upload(client, template.data, "batch_template.csv")
+    assert response.status_code == 200 and "Rows with errors" in response.get_data(as_text=True)
