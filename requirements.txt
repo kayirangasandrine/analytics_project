@@ -70,3 +70,6 @@ tzdata==2026.6
 wcwidth==0.9.6
 webencodings==0.6.1
 Werkzeug==3.1.9
+
+# Production web server used on Render (Linux): gunicorn app.main:app
+gunicorn>=23.0
