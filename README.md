@@ -46,7 +46,10 @@ analytics_project/
 |   `-- main.py                     Flask routes (pages in templates/, CSS/JS in static/)
 |-- tests/
 |   `-- test_pipeline.py            pytest tests
-|-- requirements.txt
+|-- requirements.txt                every package (notebook, tests and website)
+|-- requirements-docker.txt         only the packages the website needs (used by the Dockerfile)
+|-- Dockerfile                      recipe for the Docker image (see section 7)
+|-- .dockerignore                   files kept out of the Docker image
 |-- README.md
 `-- run.py                          start the website
 ```
@@ -172,7 +175,90 @@ POST /predict {"Temperature": "hot", "Humidity": 150, "Light": -5, "HumidityRati
                    "Light": "Must be between 0 and 5000.", "Temperature": "Must be a number."}}
 ```
 
-## 7. Tests
+## 7. Run with Docker (optional)
+
+Docker packages the website, its Python packages and the trained model into one **image**. Anyone with Docker can then
+run the app with two commands, without installing Python or any packages. One container is enough: Flask serves the
+pages, the CSS/JS and the API together. (Running it in Docker is not the same as putting it online; it still runs on your computer.)
+
+### The three Docker files
+
+| File | What it does |
+|---|---|
+| `Dockerfile` | The recipe for the image. It starts from Python 3.11 (the version that saved the model), installs the packages in `requirements-docker.txt`, copies `app/`, `src/` and `models/final_model.pkl`, and starts the website with **Gunicorn** on port 5000. Gunicorn is a production web server; `python run.py` uses Flask's development server, which is only meant for testing. |
+| `requirements-docker.txt` | Only the 8 packages the website imports (Flask, Gunicorn, joblib, NumPy, pandas, scikit-learn, SciPy, openpyxl), with the same versions as `requirements.txt`. Jupyter, matplotlib, seaborn and pytest are left out to keep the image small. scikit-learn stays at **1.9.1**, the version that saved the model. |
+| `.dockerignore` | Files Docker leaves out of the image: the virtual environment, caches, `.git`, `.env`, the notebook, the data and the tests. `models/` is **not** left out, because the website needs the trained model. |
+
+The container **loads** the saved `final_model.pkl`. It never retrains the model. To change the model, re-run the notebook and build the image again.
+
+### Commands
+
+First install and start [Docker Desktop](https://www.docker.com/products/docker-desktop/). Then, in a terminal inside the `analytics_project` folder:
+
+```bash
+# 1. Build the image (the first build downloads Python and the packages, so it takes a few minutes)
+docker build -t smart-home-occupancy .
+
+# 2. Run a container from the image. -p 5000:5000 connects port 5000 on your computer to port 5000 in the container
+docker run -d --name smart-home-app -p 5000:5000 smart-home-occupancy
+```
+
+| Command | What it does |
+|---|---|
+| `docker build -t smart-home-occupancy .` | Builds an image named `smart-home-occupancy` from the `Dockerfile` in this folder (`.`) |
+| `docker run -d --name smart-home-app -p 5000:5000 smart-home-occupancy` | Starts a container named `smart-home-app` in the background (`-d`) |
+| `docker ps` | Lists running containers. After about 20 seconds the STATUS column shows `(healthy)`, because Docker checks `/health` every 30 seconds |
+| `docker logs smart-home-app` | Shows the app's output. It should include `Loaded model: Logistic Regression ...` |
+| `docker stop smart-home-app` | Stops the container |
+| `docker start smart-home-app` | Starts it again |
+| `docker rm smart-home-app` | Deletes the stopped container, so the name can be used again |
+
+Then open:
+
+- Home page: http://localhost:5000
+- Predict page: http://localhost:5000/predict
+- Batch page: http://localhost:5000/batch
+- Health check: http://localhost:5000/health → `{"model_loaded": true, "status": "healthy"}`
+
+Bootstrap, the icons, the font and the photos are loaded from the internet by **your browser**, not by the container,
+so the computer showing the page needs an internet connection for the page to look right.
+
+### Testing the API in the container
+
+```bash
+# Valid: real occupied reading -> "status": "Occupied"
+curl -X POST http://localhost:5000/predict -H "Content-Type: application/json" -d "{\"Temperature\": 21.76, \"Humidity\": 31.13, \"Light\": 437.33, \"CO2\": 1029.67, \"HumidityRatio\": 0.00502}"
+
+# Valid: real empty reading -> "status": "Unoccupied"
+curl -X POST http://localhost:5000/predict -H "Content-Type: application/json" -d "{\"Temperature\": 20.5, \"Humidity\": 32.79, \"Light\": 0, \"CO2\": 649.67, \"HumidityRatio\": 0.004893}"
+
+# Valid: dark room with high CO2 -> "status": "Unoccupied"
+curl -X POST http://localhost:5000/predict -H "Content-Type: application/json" -d "{\"Temperature\": 22.0, \"Humidity\": 27.0, \"Light\": 0, \"CO2\": 1100.0, \"HumidityRatio\": 0.0045}"
+
+# Invalid: HTTP 400 with a message for each wrong field
+curl -X POST http://localhost:5000/predict -H "Content-Type: application/json" -d "{\"Temperature\": \"hot\", \"Humidity\": 150, \"Light\": -5, \"HumidityRatio\": 0.004}"
+```
+
+These quotes work in Windows PowerShell, Command Prompt and macOS/Linux terminals. On Windows PowerShell 5, type `curl.exe` instead of `curl`.
+
+**Tested in the container** (Docker 29.10.1, image size 690 MB): the container reached `(healthy)` and the logs show
+`Loaded model: Logistic Regression from /app/models/final_model.pkl` for both Gunicorn workers. All pages, `/health`,
+the CSS/JS files, the template download and CSV and Excel batch uploads returned 200. The four requests above gave
+**Occupied (0.991)**, **Unoccupied (0.0016)** and **Unoccupied (0.0038)**, and the invalid request returned **400** with an error for each field.
+These are the same answers the app gives outside Docker (section 6).
+
+### Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `docker: command not found`, or `Cannot connect to the Docker daemon` | Docker Desktop is not installed or not running. Start it and wait until it says *Engine running*. |
+| `port is already allocated`, or the page does not open | Something else is using port 5000 (on macOS, often AirPlay Receiver). Use another port on your computer: `docker run -d --name smart-home-app -p 5001:5000 smart-home-occupancy`, then open http://localhost:5001 |
+| `The container name "/smart-home-app" is already in use` | Remove the old container with `docker rm -f smart-home-app`, then run it again. |
+| `/health` shows `"model_loaded": false` | Run `docker logs smart-home-app`. Make sure `models/final_model.pkl` existed when you built the image, and that it was saved with scikit-learn 1.9.1. Then build again. |
+| You changed the code or the model, but nothing changed | The image is a snapshot. Run `docker build` again, remove the old container, and run a new one. |
+| The page has no styling or photos | Your browser could not reach the CDNs. Check the internet connection. |
+
+## 8. Tests
 
 ```bash
 python -m pytest -v
@@ -184,7 +270,7 @@ the evaluation (baseline F1 = 0, best-model selection), saving and loading the m
 answers match predictions made directly with `final_model.pkl`.
 Last run: **28 passed**.
 
-## 8. Method and results
+## 9. Method and results
 
 **Preprocessing.** No missing, duplicate or impossible values were found. Outliers (e.g. 1,063 high CO2 readings, 81.8% of
 them occupied) are real and are kept. The `date` column is dropped because occupancy follows the office timetable

@@ -1,0 +1,26 @@
+# Files Docker should NOT send into the image (keeps it small and free of private files).
+# models/ is NOT listed here: the trained model must be inside the image.
+
+# Virtual environments (the container installs its own packages)
+myenv/
+venv/
+.venv/
+
+# Python caches and test output
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Version control and secrets
+.git/
+.gitignore
+.env
+
+# Not needed to run the website
+notebooks/
+data/
+tests/
+README.md
+run.py
+requirements.txt
