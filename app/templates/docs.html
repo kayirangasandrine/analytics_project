@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>API Docs | SmartHome Energy</title>
+    <!-- Swagger UI (loaded from a CDN) reads /openapi.json and makes every endpoint testable -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css">
+    <style>
+        body { margin: 0; background: #fafafa; }
+        .docs-bar { padding: 0.75rem 1.5rem; background: #14213d; font-family: system-ui, sans-serif; }
+        .docs-bar a { color: #fff; text-decoration: none; font-weight: 600; }
+    </style>
+</head>
+<body>
+<div class="docs-bar"><a href="{{ url_for('home') }}">&larr; Back to SmartHome Energy</a></div>
+<div id="swagger-ui"></div>
+<script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+<script>
+    window.ui = SwaggerUIBundle({
+        url: "{{ url_for('openapi_spec') }}",
+        dom_id: "#swagger-ui",
+        deepLinking: true,
+        tryItOutEnabled: true
+    });
+</script>
+</body>
+</html>

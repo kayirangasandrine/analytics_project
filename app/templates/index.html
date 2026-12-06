@@ -2,61 +2,40 @@
 {% block title %}Home{% endblock %}
 
 {# ================================================================
-   IMAGE URLS - replace any of these with your own image links,
-   or with a local file, e.g. url_for('static', filename='img/house.jpg')
+   IMAGE URLS - replace any line to change a picture.
+   For a local file use: url_for('static', filename='img/house.jpg')
+   All photos are from Unsplash (free to use under the Unsplash License).
    ================================================================ #}
-{% set hero_image   = "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1600&q=80" %}  {# modern house #}
-{% set roof_image   = "https://images.unsplash.com/photo-1624397640148-949b1732bb0a?w=600&q=80" %}   {# solar panels on a roof #}
-{% set solar_image  = "https://images.unsplash.com/photo-1509391366360-2e959784a276?w=900&q=80" %}   {# solar / grid power #}
-{% set family_image = "https://images.unsplash.com/photo-1609220136736-443140cffec6?w=900&q=80" %}   {# happy family at home #}
-{% set sensor_image = "https://images.unsplash.com/photo-1613490493576-7fde63acd811?w=900&q=80" %}   {# bright modern home #}
+{% set hero_image   = "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=1920&q=80" %}  {# modern family house #}
+{% set sensor_image = "https://images.unsplash.com/photo-1558002038-1055907df827?w=900&q=80" %}     {# smart-home device #}
+{% set grid_image   = "https://images.unsplash.com/photo-1473341304170-971dccb5ac1e?w=900&q=80" %}   {# electricity grid #}
+{% set family_image = "https://images.unsplash.com/photo-1581952976147-5a2d15560349?w=900&q=80" %}   {# family in a bright home #}
+{% set fallback     = url_for('static', filename='img/fallback.svg') %}
 
 {% block content %}
 
-<!-- ============ HERO ============ -->
-<section class="hero">
-    <div class="container text-center">
-        <span class="eyebrow"><i class="bi bi-cpu me-1"></i> Machine learning for smarter energy use</span>
-        <h1 class="hero-title mt-3">Smarter Homes,<br><span class="text-gradient">Smarter Energy</span></h1>
-        <p class="hero-subtitle mx-auto">
-            We predict whether a room is occupied using five simple sensors,
-            so a smart home can switch off what nobody is using.
-        </p>
-        <div class="d-flex justify-content-center gap-3 flex-wrap mt-4">
-            <a href="{{ url_for('predict_page') }}" class="btn btn-primary btn-lg rounded-pill px-4">
-                Try Prediction <i class="bi bi-arrow-right ms-1"></i>
-            </a>
-            <a href="#how-it-works" class="btn btn-light btn-lg rounded-pill px-4 btn-soft">How it works</a>
-        </div>
-
-        <!-- Big central house image with floating glass cards -->
-        <div class="hero-visual mt-5">
-            <img src="{{ hero_image }}" alt="Modern house at dusk" class="hero-image">
-
-            <div class="glass-card float-card float-left d-none d-md-flex">
-                <span class="status-dot occupied"></span>
-                <div class="text-start">
-                    <div class="small text-muted">Living room</div>
-                    <div class="fw-bold">Occupied</div>
-                </div>
+<!-- ============ HERO (large background photo) ============ -->
+<section class="hero" style="--hero-image: url('{{ hero_image }}');">
+    <div class="container">
+        <div class="hero-panel glass-card">
+            <span class="eyebrow"><i class="bi bi-cpu me-1"></i> Machine learning for household energy</span>
+            <h1 class="hero-title mt-3">Smarter Homes,<br><span class="text-gradient">Smarter Energy</span></h1>
+            <p class="hero-subtitle">
+                Predict room occupancy using environmental sensor data and explore smarter ways
+                to manage household electricity use.
+            </p>
+            <div class="d-flex gap-3 flex-wrap mt-4">
+                <a href="{{ url_for('predict_page') }}" class="btn btn-primary btn-lg rounded-pill px-4">
+                    Try Prediction <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+                <a href="#how-it-works" class="btn btn-light btn-lg rounded-pill px-4 btn-soft">How it works</a>
             </div>
-
-            <div class="glass-card float-card float-right d-none d-md-block">
-                <img src="{{ roof_image }}" alt="Solar panels being installed on a roof" class="float-thumb">
-                <div class="text-start mt-2">
-                    <div class="small text-muted">Solar + smart control</div>
-                    <div class="fw-bold">Use energy only where needed</div>
-                </div>
-            </div>
-
-            <div class="glass-card float-card float-bottom">
-                <div class="sensor-chips">
-                    <span><i class="bi bi-thermometer-half"></i> Temperature</span>
-                    <span><i class="bi bi-droplet"></i> Humidity</span>
-                    <span><i class="bi bi-lightbulb"></i> Light</span>
-                    <span><i class="bi bi-wind"></i> CO2</span>
-                    <span><i class="bi bi-moisture"></i> Humidity Ratio</span>
-                </div>
+            <div class="sensor-chips mt-4">
+                <span><i class="bi bi-thermometer-half"></i> Temperature</span>
+                <span><i class="bi bi-droplet"></i> Humidity</span>
+                <span><i class="bi bi-lightbulb"></i> Light</span>
+                <span><i class="bi bi-wind"></i> CO2</span>
+                <span><i class="bi bi-moisture"></i> Humidity Ratio</span>
             </div>
         </div>
     </div>
@@ -67,45 +46,49 @@
     <div class="container">
         <div class="text-center mb-5">
             <span class="eyebrow">What the project does</span>
-            <h2 class="section-title mt-3">From sensor readings to smart decisions</h2>
+            <h2 class="section-title mt-3">From sensor readings to smarter decisions</h2>
         </div>
 
         <div class="row g-4">
             <div class="col-md-4">
                 <div class="info-card h-100">
-                    <img src="{{ sensor_image }}" alt="Bright modern home interior" class="info-card-img">
+                    <img src="{{ sensor_image }}" alt="Smart-home device controlled from a phone" class="info-card-img"
+                         onerror="this.onerror=null; this.src='{{ fallback }}';">
                     <div class="p-4">
                         <span class="icon-badge"><i class="bi bi-person-check"></i></span>
-                        <h3 class="h5 mt-3">Smart Occupancy Prediction</h3>
+                        <h3 class="h5 mt-3">Smart Occupancy Detection</h3>
                         <p class="text-muted mb-0">
-                            Temperature, humidity, light and CO2 readings tell the model
-                            whether someone is in the room.
+                            A machine learning model reads five sensor values (temperature, humidity, light,
+                            CO2 and humidity ratio) and predicts whether the room is occupied or empty.
                         </p>
                     </div>
                 </div>
             </div>
             <div class="col-md-4">
                 <div class="info-card h-100">
-                    <img src="{{ solar_image }}" alt="Solar panels under a blue sky" class="info-card-img">
+                    <img src="{{ grid_image }}" alt="Electricity transmission towers at sunset" class="info-card-img"
+                         onerror="this.onerror=null; this.src='{{ fallback }}';">
                     <div class="p-4">
-                        <span class="icon-badge"><i class="bi bi-sun"></i></span>
-                        <h3 class="h5 mt-3">Solar &amp; Grid Power Support</h3>
+                        <span class="icon-badge"><i class="bi bi-lightning-charge"></i></span>
+                        <h3 class="h5 mt-3">Intelligent Energy Management</h3>
                         <p class="text-muted mb-0">
-                            Whether power comes from solar panels or the grid, knowing when a room
-                            is empty helps an energy system avoid waste.
+                            When a room is predicted to be empty, the system recommends switching off unnecessary
+                            lights and adjusting the air-conditioning. Essential appliances such as the
+                            refrigerator keep running.
                         </p>
                     </div>
                 </div>
             </div>
             <div class="col-md-4">
                 <div class="info-card h-100">
-                    <img src="{{ family_image }}" alt="Happy father with two children outside their home" class="info-card-img">
+                    <img src="{{ family_image }}" alt="Family relaxing together in a bright bedroom" class="info-card-img"
+                         onerror="this.onerror=null; this.src='{{ fallback }}';">
                     <div class="p-4">
-                        <span class="icon-badge"><i class="bi bi-heart"></i></span>
-                        <h3 class="h5 mt-3">Family Comfort &amp; Energy Saving</h3>
+                        <span class="icon-badge"><i class="bi bi-house-heart"></i></span>
+                        <h3 class="h5 mt-3">Comfortable Family Living</h3>
                         <p class="text-muted mb-0">
-                            Lights and AC stay comfortable when people are home and step down
-                            when the house is empty.
+                            When people are at home, normal comfort and lighting settings are kept, so smart-home
+                            technology adds convenience without getting in the family's way.
                         </p>
                     </div>
                 </div>
@@ -114,74 +97,32 @@
     </div>
 </section>
 
-<!-- ============ WHY IT MATTERS ============ -->
-<section class="section">
+<!-- ============ MODEL RESULTS (read from models/model_info.json) ============ -->
+{% if model_info and model_info.test_metrics %}
+<section id="technical-side" class="section pt-0">
     <div class="container">
         <div class="why-panel">
-            <div class="row g-5 align-items-center">
-                <div class="col-lg-5">
-                    <span class="eyebrow">Why this project matters</span>
-                    <h2 class="section-title mt-3">Empty rooms shouldn't use energy</h2>
-                    <p class="text-muted">
-                        Lights and air conditioning are often left running when nobody is home.
-                        Occupancy detection lets a smart home react automatically.
-                    </p>
-                </div>
-                <div class="col-lg-7">
-                    <div class="row g-3">
-                        <div class="col-sm-6">
-                            <div class="why-item">
-                                <i class="bi bi-lightbulb-off"></i>
-                                <div><strong>Lights off</strong><br><span class="text-muted small">Switch off lighting in empty rooms.</span></div>
-                            </div>
-                        </div>
-                        <div class="col-sm-6">
-                            <div class="why-item">
-                                <i class="bi bi-snow"></i>
-                                <div><strong>Smarter AC</strong><br><span class="text-muted small">Use an energy-saving setting when nobody is home.</span></div>
-                            </div>
-                        </div>
-                        <div class="col-sm-6">
-                            <div class="why-item">
-                                <i class="bi bi-house-heart"></i>
-                                <div><strong>Comfort first</strong><br><span class="text-muted small">Keep normal settings while people are in.</span></div>
-                            </div>
-                        </div>
-                        <div class="col-sm-6">
-                            <div class="why-item">
-                                <i class="bi bi-shield-check"></i>
-                                <div><strong>Essentials stay on</strong><br><span class="text-muted small">Refrigerators and other essentials are never switched off.</span></div>
-                            </div>
-                        </div>
+            <div class="text-center mb-4">
+                <span class="eyebrow">Technical side (Our Model)</span>
+                <h2 class="section-title mt-3">{{ model_info.model_name }} on unseen test data</h2>
+                <p class="text-muted mb-0">Scores on the final test set (11&ndash;18 February 2015), used only once after the model was chosen.</p>
+            </div>
+            <div class="row g-3 justify-content-center">
+                {% for metric, value in model_info.test_metrics.items() %}
+                <div class="col-6 col-md-3">
+                    <div class="stat-card">
+                        <div class="stat-value">{{ "%.1f"|format(value * 100) }}%</div>
+                        <div class="stat-label">{{ metric }}</div>
                     </div>
                 </div>
+                {% endfor %}
             </div>
+            <p class="text-center text-muted small mt-4 mb-0">
+                <i class="bi bi-info-circle"></i>
+                The data comes from an office room and contains no electricity measurements,
+                so these scores describe occupancy prediction only, not energy savings.
+            </p>
         </div>
-    </div>
-</section>
-
-<!-- ============ MODEL RESULTS (read from models/best_model_info.json) ============ -->
-{% if model_info and model_info.test_metrics %}
-<section class="section pt-0">
-    <div class="container">
-        <div class="text-center mb-4">
-            <span class="eyebrow">Our model</span>
-            <h2 class="section-title mt-3">{{ model_info.model_name }} on unseen test data</h2>
-            <p class="text-muted">Scores from the final test set of 9,752 sensor readings.</p>
-        </div>
-        <div class="row g-3 justify-content-center">
-            {% for metric, value in model_info.test_metrics.items() %}
-            <div class="col-6 col-md-3">
-                <div class="stat-card">
-                    <div class="stat-value">{{ "%.1f"|format(value * 100) }}%</div>
-                    <div class="stat-label">{{ metric }}</div>
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-        <p class="text-center text-muted small mt-3">
-            Trained on data from an office room, so results in a real home may differ.
-        </p>
     </div>
 </section>
 {% endif %}
@@ -191,9 +132,9 @@
     <div class="container">
         <div class="cta-panel text-center">
             <h2 class="fw-bold">Ready to test the model?</h2>
-            <p class="mb-4 opacity-75">Enter five sensor values and see the prediction instantly.</p>
+            <p class="mb-4 opacity-75">Enter five sensor values and get a prediction in a second.</p>
             <a href="{{ url_for('predict_page') }}" class="btn btn-light btn-lg rounded-pill px-4 fw-semibold">
-                Go to Prediction <i class="bi bi-arrow-right ms-1"></i>
+                Try Prediction <i class="bi bi-arrow-right ms-1"></i>
             </a>
         </div>
     </div>

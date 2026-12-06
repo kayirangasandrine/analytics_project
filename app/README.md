@@ -62,12 +62,14 @@ cd app
 python app.py
 ```
 
-Then open **http://127.0.0.1:5000** in your browser.
+Then open **http://127.0.0.1:8000** in your browser.
 
 ## API example
 
+Interactive docs: open **http://127.0.0.1:8000/docs** (Swagger UI). Choose an endpoint, then click **Try it out** and **Execute**.
+
 ```bash
-curl -X POST http://127.0.0.1:5000/api/predict \
+curl -X POST http://127.0.0.1:8000/api/predict \
      -H "Content-Type: application/json" \
      -d "{\"Temperature\": 21.6, \"Humidity\": 24.39, \"Light\": 473, \"CO2\": 812, \"HumidityRatio\": 0.003888}"
 ```
@@ -106,7 +108,7 @@ The current photos are from Unsplash (free to use under the Unsplash License).
 | `TemplateNotFound: index.html` | The `templates/` folder must be next to `app.py`, with the exact names `base.html`, `index.html` and `predict.html`. |
 | Page has no styling or icons | Bootstrap, the icons and the font load from the internet (CDN). Check your connection. |
 | "Could not reach the server" on the Predict page | The Flask app stopped. Start it again with `python app.py`. |
-| Port 5000 already in use | Change the last line of `app.py` to `app.run(debug=True, port=5001)`. |
+| Port 8000 already in use | Change the last line of `run.py` to use another port, e.g. `port=8001`. |
 
 ## Note
 
