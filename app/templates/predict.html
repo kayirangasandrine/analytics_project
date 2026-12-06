@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Predict{% endblock %}
 
-{# name, label, placeholder, icon. Units and limits come from src/config.py #}
+{# name, label, placeholder, icon. Units and limits come from src/__init__.py #}
 {% set fields = [
     ("Temperature",   "Temperature",    "e.g. 21.6",    "bi-thermometer-half"),
     ("Humidity",      "Humidity",       "e.g. 24.39",   "bi-droplet"),
@@ -27,7 +27,7 @@
             <div class="col-lg-10">
                 <div class="alert alert-warning rounded-4">
                     <i class="bi bi-exclamation-triangle me-1"></i>
-                    The model file was not found. Run <code>python train.py</code> to create
+                    The model file was not found. Run <code>python run.py train</code> to create
                     <code>models/final_model.pkl</code>, then restart the app.
                 </div>
             </div>

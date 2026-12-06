@@ -1,5 +1,0 @@
-flask>=3.0
-pandas>=2.0
-joblib>=1.3
-# Use the SAME scikit-learn version that trained the model (see README)
-scikit-learn==1.9.1
