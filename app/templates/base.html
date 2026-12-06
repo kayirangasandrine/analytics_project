@@ -56,6 +56,12 @@
                         <i class="bi bi-activity"></i> Predict
                     </a>
                 </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint in ('batch_upload_page', 'batch_predict') %}active{% endif %}"
+                       href="{{ url_for('batch_upload_page') }}">
+                        <i class="bi bi-buildings"></i> Batch
+                    </a>
+                </li>
             </ul>
             <a href="{{ url_for('predict_page') }}" class="btn btn-primary rounded-pill px-4 nav-cta">
                 Try Prediction <i class="bi bi-arrow-right ms-1"></i>
@@ -76,7 +82,8 @@
                 <div class="fw-bold"><i class="bi bi-house-gear-fill text-primary me-1"></i> SmartHome Energy</div>
                 <small class="text-muted">
                     Smart Home Occupancy Detection Using Machine Learning for Energy Management<br>
-                    04-638 Programming for Data Analytics &middot; Sandrine Kayiranga Uwamahoro
+                    Designed by Sandrine Kayiranga Uwamahoro<br>
+                    &copy; 2026 skayiran. All rights reserved.
                 </small>
             </div>
             <div class="col-md-6 text-md-end">

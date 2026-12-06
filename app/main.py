@@ -10,14 +10,30 @@ GET  /          Home page
 GET  /predict   Prediction page (form)
 POST /predict   JSON API: the five sensor values in, the occupancy prediction out
 GET  /health    Is the app running and is the model loaded?
-"""
-import joblib
-from flask import Flask, jsonify, render_template, request
 
-from src import MODEL_PATH, UNITS, VALID_RANGES
+Batch prediction (many houses at once)
+--------------------------------------
+GET  /batch            Upload page
+POST /batch            Upload a CSV or Excel file -> a prediction for every row, shown in a table
+GET  /batch/template   Download a CSV template: 10 example houses with the five required columns
+"""
+import base64
+import io
+import re
+
+import joblib
+import pandas as pd
+from flask import Flask, jsonify, render_template, request, send_from_directory
+
+from src import FEATURES, MODEL_PATH, UNITS, VALID_RANGES
 from src.pipeline import InvalidInputError, OccupancyPredictor
 
+MAX_UPLOAD_MB = 5             # larger files are rejected before they are read
+MAX_BATCH_ROWS = 10_000       # rows per uploaded file
+MAX_ROWS_SHOWN = 200          # rows shown on the page (the download always has every row)
+
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
 
 
 # ------------------------ Load the saved model ------------------------
@@ -94,3 +110,117 @@ def predict_api():
         return error_response("Prediction failed on the server.", 500)
 
     return jsonify(result)
+
+
+# ------------------------- Batch prediction -------------------------
+# Upload a CSV or Excel file with one row per house/room and the five sensor columns.
+# Every row is checked and predicted with the loaded model; the file is never saved on the server.
+
+class UploadError(ValueError):
+    """A problem with the uploaded file itself (wrong type, unreadable, missing columns...)."""
+
+
+def simplify(name):
+    """'Humidity Ratio', 'humidity_ratio' and 'HumidityRatio' all become 'humidityratio'."""
+    return re.sub(r"[^a-z0-9]", "", str(name).lower())
+
+
+def read_uploaded_table(uploaded_file):
+    """Read an uploaded .csv/.xlsx file into a DataFrame whose feature columns use the model's names."""
+    filename = (uploaded_file.filename or "").lower()
+    if filename.endswith(".csv"):
+        reader = pd.read_csv
+    elif filename.endswith(".xlsx"):
+        reader = pd.read_excel
+    else:
+        raise UploadError("Please upload a .csv or .xlsx (Excel) file.")
+
+    try:
+        table = reader(io.BytesIO(uploaded_file.read()))
+    except Exception:
+        raise UploadError("The file could not be read. Check that it is a valid CSV or Excel file.")
+
+    # Match the column names loosely, so "humidity ratio" or "co2" are accepted too
+    wanted = {simplify(feature): feature for feature in FEATURES}
+    table = table.rename(columns={col: wanted[simplify(col)] for col in table.columns if simplify(col) in wanted})
+
+    missing = [feature for feature in FEATURES if feature not in table.columns]
+    if missing:
+        raise UploadError(f"Missing column(s): {', '.join(missing)}. "
+                          f"The file needs these columns: {', '.join(FEATURES)}.")
+    table = table.dropna(how="all")          # ignore completely empty rows (common at the end of Excel sheets)
+    if table.empty:
+        raise UploadError("The file has no data rows.")
+    if len(table) > MAX_BATCH_ROWS:
+        raise UploadError(f"The file has {len(table):,} rows. Please upload at most {MAX_BATCH_ROWS:,} rows.")
+    return table.reset_index(drop=True)
+
+
+def batch_page(**context):
+    return render_template("batch.html", model_ready=predictor is not None, features=FEATURES,
+                           units=UNITS, ranges=VALID_RANGES, max_rows=MAX_BATCH_ROWS,
+                           max_mb=MAX_UPLOAD_MB, **context)
+
+
+@app.route("/batch", methods=["GET"])
+def batch_upload_page():
+    return batch_page()
+
+
+@app.route("/batch", methods=["POST"])
+def batch_predict():
+    if predictor is None:
+        return batch_page(error="The model is not loaded. Run notebooks/exploratory_analysis.ipynb first."), 503
+
+    uploaded_file = request.files.get("file")
+    if uploaded_file is None or not uploaded_file.filename:
+        return batch_page(error="Please choose a CSV or Excel file to upload."), 400
+
+    try:
+        table = read_uploaded_table(uploaded_file)
+        results = predictor.predict_table(table)
+    except UploadError as error:
+        return batch_page(error=str(error)), 400
+    except Exception:
+        app.logger.exception("Batch prediction failed")
+        return batch_page(error="Prediction failed on the server."), 500
+
+    predicted = results["Status"] != ""
+    summary = {
+        "rows": len(results),
+        "predicted": int(predicted.sum()),
+        "occupied": int((results["Status"] == "Occupied").sum()),
+        "unoccupied": int((results["Status"] == "Unoccupied").sum()),
+        "errors": int((~predicted).sum()),
+    }
+
+    # The full results as a CSV file the browser can download directly (nothing is stored on the server)
+    csv_text = results.to_csv(index=False)
+    download_href = "data:text/csv;base64," + base64.b64encode(csv_text.encode("utf-8")).decode("ascii")
+    download_name = re.sub(r"\.(csv|xlsx)$", "", uploaded_file.filename, flags=re.I) + "_predictions.csv"
+
+    return batch_page(
+        summary=summary,
+        columns=list(results.columns),
+        rows=results.head(MAX_ROWS_SHOWN).astype(object).fillna("").to_dict(orient="records"),
+        rows_shown=min(len(results), MAX_ROWS_SHOWN),
+        download_href=download_href,
+        download_name=download_name,
+        filename=uploaded_file.filename,
+    )
+
+
+@app.route("/batch/template")
+def batch_template():
+    """
+    Download app/static/batch_template.csv: 10 example houses with the five required columns.
+    Six are real readings from the test set (3 occupied, 3 empty) and four are imagined households,
+    two of them deliberately tricky (people asleep in the dark, an empty room in bright sunlight).
+    """
+    return send_from_directory(app.static_folder, "batch_template.csv", as_attachment=True,
+                               download_name="batch_template.csv", mimetype="text/csv")
+
+
+@app.errorhandler(413)
+def file_too_large(error):
+    return batch_page(error=f"The file is larger than {MAX_UPLOAD_MB} MB."), 413

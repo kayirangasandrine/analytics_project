@@ -292,6 +292,10 @@ h1, h2, h3, h4, h5 { color: var(--ink); }
     to { opacity: 1; transform: scale(1); }
 }
 
+/* ---------- Batch page ---------- */
+.batch-table { max-height: 560px; overflow-y: auto; }
+.batch-table thead th { position: sticky; top: 0; background: #fff; z-index: 1; white-space: nowrap; }
+
 /* ---------- Footer ---------- */
 .site-footer { border-top: 1px solid #e2e8f0; background: rgba(255, 255, 255, 0.6); }
 .site-footer a { color: var(--brand); text-decoration: none; }

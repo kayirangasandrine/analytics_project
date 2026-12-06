@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Batch Prediction{% endblock %}
+
+{% block content %}
+<section class="section page-header">
+    <div class="container">
+        <div class="row g-4 justify-content-center">
+
+            <div class="col-lg-10 text-center">
+                <span class="eyebrow"><i class="bi bi-buildings me-1"></i> Many houses at once</span>
+                <h1 class="section-title mt-3">Batch Prediction</h1>
+                <p class="text-muted mx-auto" style="max-width: 620px;">
+                    Upload a CSV or Excel file with one row per house or room. The trained model predicts
+                    whether each one is occupied, and you can download all the results.
+                </p>
+            </div>
+
+            {% if not model_ready %}
+            <div class="col-lg-10">
+                <div class="alert alert-warning rounded-4">
+                    <i class="bi bi-exclamation-triangle me-1"></i>
+                    The model file was not found. Run <code>notebooks/exploratory_analysis.ipynb</code> to create
+                    <code>models/final_model.pkl</code>, then restart the app.
+                </div>
+            </div>
+            {% endif %}
+
+            {% if error %}
+            <div class="col-lg-10">
+                <div class="alert alert-danger rounded-4" role="alert">
+                    <i class="bi bi-x-circle me-1"></i> {{ error }}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- ============ UPLOAD FORM ============ -->
+            <div class="col-lg-6">
+                <div class="glass-card form-card p-4 p-md-5 h-100">
+                    <h2 class="h5 mb-3">Upload your file</h2>
+                    <form method="post" action="{{ url_for('batch_predict') }}" enctype="multipart/form-data">
+                        <input class="form-control form-control-lg" type="file" name="file" id="file"
+                               accept=".csv,.xlsx" required>
+                        <div class="form-text">
+                            .csv or .xlsx &middot; up to {{ max_mb }} MB and {{ "{:,}".format(max_rows) }} rows
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-lg w-100 rounded-pill mt-4"
+                                {% if not model_ready %}disabled{% endif %}>
+                            <i class="bi bi-upload me-1"></i> Upload and Predict
+                        </button>
+                    </form>
+                    <hr class="my-4">
+                    <a href="{{ url_for('batch_template') }}" class="btn btn-outline-primary rounded-pill">
+                        <i class="bi bi-download me-1"></i> Download a CSV template
+                    </a>
+                    <p class="small text-muted mt-2 mb-0">
+                        It contains 10 example houses you can upload straight away, or replace with your own readings.
+                    </p>
+                </div>
+            </div>
+
+            <!-- ============ FILE FORMAT ============ -->
+            <div class="col-lg-4">
+                <div class="glass-card p-4 h-100">
+                    <h2 class="h6 fw-bold mb-3"><i class="bi bi-table text-primary me-1"></i> Required columns</h2>
+                    <table class="table table-sm mb-3">
+                        <thead><tr><th>Column</th><th>Unit</th><th>Range</th></tr></thead>
+                        <tbody>
+                        {% for name in features %}
+                            {% set low, high = ranges[name] %}
+                            <tr><td><code>{{ name }}</code></td><td>{{ units[name] }}</td><td>{{ low }} – {{ high }}</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                    <p class="small text-muted mb-0">
+                        Other columns, such as a house name or ID, are kept in the results.
+                        Column names are matched loosely (<code>humidity ratio</code> works too).
+                        A row with a missing or impossible value is reported, and the other rows are still predicted.
+                    </p>
+                </div>
+            </div>
+
+            <!-- ============ RESULTS ============ -->
+            {% if summary %}
+            <div class="col-lg-10">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <h2 class="h4 mb-0">Results for <span class="text-primary">{{ filename }}</span></h2>
+                    <a href="{{ download_href }}" download="{{ download_name }}" class="btn btn-success rounded-pill px-4">
+                        <i class="bi bi-file-earmark-arrow-down me-1"></i> Download all results (CSV)
+                    </a>
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-6 col-md-3"><div class="stat-card">
+                        <div class="stat-value">{{ summary.rows }}</div><div class="stat-label">Rows uploaded</div></div></div>
+                    <div class="col-6 col-md-3"><div class="stat-card">
+                        <div class="stat-value text-success">{{ summary.occupied }}</div><div class="stat-label">Occupied</div></div></div>
+                    <div class="col-6 col-md-3"><div class="stat-card">
+                        <div class="stat-value text-secondary">{{ summary.unoccupied }}</div><div class="stat-label">Unoccupied</div></div></div>
+                    <div class="col-6 col-md-3"><div class="stat-card">
+                        <div class="stat-value {% if summary.errors %}text-danger{% else %}text-muted{% endif %}">{{ summary.errors }}</div>
+                        <div class="stat-label">Rows with errors</div></div></div>
+                </div>
+
+                <div class="glass-card p-3">
+                    <div class="table-responsive batch-table">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    {% for col in columns if col not in ("Prediction", "Recommendation") %}<th>{{ col }}</th>{% endfor %}
+                                </tr>
+                            </thead>
+                            <tbody>
+                            {% for row in rows %}
+                                <tr>
+                                    <td class="text-muted">{{ loop.index }}</td>
+                                    {% for col in columns if col not in ("Prediction", "Recommendation") %}
+                                        {% if col == "Status" %}
+                                            <td>
+                                            {% if row[col] == "Occupied" %}<span class="badge rounded-pill text-bg-success">Occupied</span>
+                                            {% elif row[col] == "Unoccupied" %}<span class="badge rounded-pill text-bg-secondary">Unoccupied</span>
+                                            {% else %}<span class="badge rounded-pill text-bg-danger">Not predicted</span>{% endif %}
+                                            </td>
+                                        {% elif col == "Probability occupied" %}
+                                            <td>{% if row[col] != "" %}{{ "%.1f"|format(row[col] * 100) }}%{% endif %}</td>
+                                        {% elif col == "Error" %}
+                                            <td class="small text-danger">{{ row[col] }}</td>
+                                        {% else %}
+                                            <td>{{ row[col] }}</td>
+                                        {% endif %}
+                                    {% endfor %}
+                                </tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% if rows_shown < summary.rows %}
+                    <p class="small text-muted mt-3 mb-0">
+                        Showing the first {{ rows_shown }} of {{ summary.rows }} rows. The download contains every row,
+                        with the recommendation for each one.
+                    </p>
+                    {% else %}
+                    <p class="small text-muted mt-3 mb-0">The download also contains the recommendation for each row.</p>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+
+        </div>
+    </div>
+</section>
+{% endblock %}
