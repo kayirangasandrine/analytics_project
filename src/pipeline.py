@@ -1,11 +1,14 @@
 """
-The end-to-end pipeline: train and save the final model, then load it and make predictions.
+Saving, loading and using the final model.
 
-    run_training()       download -> clean -> tune -> compare -> test once -> save
-    OccupancyPredictor   loads models/final_model.pkl and predicts occupancy for new readings
+    build_model_info()   describes the chosen model (name, parameters, real scores)
+    save_model()         writes a model file in the same format the notebook uses
+    load_model()         reads it back
+    OccupancyPredictor   validates new readings and predicts occupancy with the loaded model
 
 models/final_model.pkl is the only saved model. It holds the fitted scikit-learn pipeline
 (imputer -> scaler -> model) together with a description of it (name, parameters, scores).
+It is created by notebooks/exploratory_analysis.ipynb and loaded by app/main.py.
 """
 from datetime import datetime
 
@@ -13,11 +16,8 @@ import joblib
 import pandas as pd
 import sklearn
 
-from src import FEATURES, MODEL_PATH, PROJECT_ROOT
-from src.data_loader import DataLoader
-from src.evaluation import METRIC_NAMES, ModelEvaluator
-from src.models import ModelTrainer
-from src.preprocessing import clean_dataset, split_features_target
+from src import FEATURES, MODEL_PATH
+from src.evaluation import METRIC_NAMES
 from src.validator import DataValidator
 
 STATUS = {1: "Occupied", 0: "Unoccupied"}
@@ -58,56 +58,9 @@ def save_model(model, info, model_path=MODEL_PATH):
 def load_model(model_path=MODEL_PATH):
     """Return (pipeline, info) from a file written by save_model()."""
     if not model_path.exists():
-        raise FileNotFoundError(f"Model file not found: {model_path}. Run 'python run.py train' first.")
+        raise FileNotFoundError(f"Model file not found: {model_path}. Run notebooks/exploratory_analysis.ipynb first.")
     saved = joblib.load(model_path)
     return saved["pipeline"], saved["info"]
-
-
-# --------------------------------- Training ---------------------------------
-
-def run_training():
-    """
-    Reproduce the full training workflow and save models/final_model.pkl.
-    The notebook runs the same steps with the same classes, so both give the same model.
-    """
-    # 1. Load and clean the three original files
-    loader = DataLoader()
-    loader.download_raw_data()
-
-    datasets = {}
-    for split in ["train", "val", "test"]:
-        clean = clean_dataset(loader.load_raw(split))
-        loader.save_processed(clean, split)
-        datasets[split] = split_features_target(clean)
-        print(f"{split:5s}: {len(clean)} rows")
-
-    X_train, y_train = datasets["train"]
-    X_val, y_val = datasets["val"]
-    X_test, y_test = datasets["test"]
-
-    # 2. Tune each model on the training data (time-based cross-validation)
-    trainer = ModelTrainer()
-    trainer.tune_models(X_train, y_train)
-    cv_table = trainer.cv_results_table()
-
-    # 3. Compare the tuned models on the validation set and choose one
-    evaluator = ModelEvaluator()
-    val_table = evaluator.compare(trainer.tuned_models, X_val, y_val)
-    print("\nValidation results:")
-    print(val_table.round(4).to_string(index=False))
-    best_name = evaluator.select_best(val_table)
-    print("\nSelected model:", best_name)
-
-    # 4. Evaluate the chosen model once on the untouched test set
-    final_model = trainer.get_best_estimator(best_name)
-    test_metrics = evaluator.evaluate(final_model, X_test, y_test)
-    print("Test results:", {k: round(v, 4) for k, v in test_metrics.items() if k != "Confusion matrix"})
-
-    # 5. Save the pipeline together with a description of it
-    info = build_model_info(best_name, cv_table, val_table, test_metrics)
-    path = save_model(final_model, info)
-    print("Saved:", path.relative_to(PROJECT_ROOT))
-    return info
 
 
 # -------------------------------- Prediction --------------------------------
@@ -121,11 +74,20 @@ class InvalidInputError(ValueError):
 
 
 class OccupancyPredictor:
-    """Wraps the trained pipeline: validate input -> build a DataFrame -> predict."""
+    """
+    Wraps the trained pipeline: validate input -> build a DataFrame -> predict.
 
-    def __init__(self, model_path=MODEL_PATH):
-        # Loaded once, reused for every prediction
-        self._model, self.info = load_model(model_path)
+    Give it a model that is already loaded (this is what app/main.py does):
+        OccupancyPredictor(model=pipeline, info=info)
+    or let it load the saved file itself (used by the tests):
+        OccupancyPredictor()
+    """
+
+    def __init__(self, model_path=MODEL_PATH, model=None, info=None):
+        if model is None:
+            model, info = load_model(model_path)
+        self._model = model                        # loaded once, reused for every prediction
+        self.info = info or {}
         self._validator = DataValidator()          # composition: the predictor HAS a validator
 
     def predict(self, sensor_values):

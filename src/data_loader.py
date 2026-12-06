@@ -82,5 +82,5 @@ class DataLoader:
         """Load a cleaned dataset saved by save_processed()."""
         path = self.processed_dir / f"{split}_processed.csv"
         if not path.exists():
-            raise FileNotFoundError(f"{path} not found. Run the notebook or 'python run.py train' first.")
+            raise FileNotFoundError(f"{path} not found. Run notebooks/exploratory_analysis.ipynb first.")
         return pd.read_csv(path)

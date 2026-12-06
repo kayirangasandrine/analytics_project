@@ -194,12 +194,6 @@ def test_predict_returns_a_prediction(client):
     assert "recommendation" in data
 
 
-def test_api_predict_alias_gives_the_same_result(client):
-    first = client.post("/predict", json=OCCUPIED_ROW).get_json()
-    second = client.post("/api/predict", json=OCCUPIED_ROW).get_json()
-    assert first == second
-
-
 def test_missing_value_returns_400_with_field_errors(client):
     reading = dict(OCCUPIED_ROW)
     del reading["CO2"]
@@ -211,3 +205,16 @@ def test_missing_value_returns_400_with_field_errors(client):
 def test_body_that_is_not_json_returns_400(client):
     response = client.post("/predict", data="not json", content_type="text/plain")
     assert response.status_code == 400
+
+
+def test_api_uses_the_saved_model_file(client):
+    # The API's answer must equal a prediction made directly with models/final_model.pkl
+    pipeline, _ = load_model()
+    expected = int(pipeline.predict(pd.DataFrame([EMPTY_ROW]))[0])
+    assert client.post("/predict", json=EMPTY_ROW).get_json()["prediction"] == expected
+
+
+def test_only_the_four_routes_exist(client):
+    routes = {(rule.rule, method) for rule in app.url_map.iter_rules() if rule.endpoint != "static"
+              for method in rule.methods - {"HEAD", "OPTIONS"}}
+    assert routes == {("/", "GET"), ("/predict", "GET"), ("/predict", "POST"), ("/health", "GET")}

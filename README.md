@@ -31,24 +31,24 @@ analytics_project/
 |   |-- raw/                        original UCI files (never modified)
 |   `-- processed/                  cleaned train/val/test CSV files
 |-- notebooks/
-|   `-- exploratory_analysis.ipynb  EDA, preprocessing, tuning, evaluation
-|-- src/                            reusable code (used by the notebook, run.py and the app)
+|   `-- exploratory_analysis.ipynb  the only notebook: EDA -> preprocessing -> tuning -> evaluation -> saves the model
+|-- src/                            reusable code used by the API and the tests
 |   |-- __init__.py                 shared settings: paths, feature names, valid ranges
 |   |-- data_loader.py              DataLoader
 |   |-- validator.py                DataValidator
 |   |-- preprocessing.py            clean_dataset(), split_features_target(), build_pipeline()
 |   |-- models.py                   ModelTrainer
 |   |-- evaluation.py               ModelEvaluator
-|   `-- pipeline.py                 run_training(), save/load the model, OccupancyPredictor
+|   `-- pipeline.py                 save/load the model, OccupancyPredictor
 |-- models/
-|   `-- final_model.pkl             the only saved model: pipeline + its name, parameters and scores
+|   `-- final_model.pkl             the only saved model (written by the notebook, loaded by the app)
 |-- app/
 |   `-- main.py                     Flask routes (pages in templates/, CSS/JS in static/)
 |-- tests/
 |   `-- test_pipeline.py            pytest tests
 |-- requirements.txt
 |-- README.md
-`-- run.py                          start the website, or retrain with "python run.py train"
+`-- run.py                          start the website
 ```
 
 ## 3. Classes and modules
@@ -60,10 +60,10 @@ analytics_project/
 | `preprocessing.py` | `clean_dataset()` applies fixed rules (sort by time, drop `date`, mark impossible values as missing). `build_pipeline()` creates imputer → scaler → model. |
 | `ModelTrainer` (`models.py`) | Defines the three candidates and their search spaces and tunes them with `GridSearchCV` and `TimeSeriesSplit`. |
 | `ModelEvaluator` (`evaluation.py`) | Calculates accuracy, precision, recall, F1 and the confusion matrix, compares models on the validation set and selects the best one (highest F1, recall breaks ties). |
-| `pipeline.py` | `run_training()` runs the whole workflow end to end. `save_model()` / `load_model()` store the pipeline and its description together in `final_model.pkl`. `OccupancyPredictor` loads it once, validates new input (it **contains** a `DataValidator`, which is composition) and returns the prediction with a recommendation. |
+| `pipeline.py` | `build_model_info()` describes the chosen model. `save_model()` / `load_model()` store the pipeline and its description together in `final_model.pkl`. `app/main.py` loads that file once at startup with `joblib.load` and hands the model to `OccupancyPredictor`, which validates new input (it **contains** a `DataValidator`, which is composition) and returns the prediction with a recommendation. |
 
 ```text
-     run.py train / notebook                              Flask app (app/main.py)
+  notebooks/exploratory_analysis.ipynb                   Flask app (app/main.py)
                 │                                                  │
   DataLoader ──►│ clean_dataset()                                  ▼
                 ▼                                         OccupancyPredictor
@@ -85,17 +85,23 @@ myenv\Scripts\activate            # Windows
 pip install -r requirements.txt
 ```
 
-## 5. Train and save the model
+## 5. Explore the data, train and save the model (one notebook)
 
-```bash
-python run.py train
-```
+Everything up to the saved model happens in **one self-contained notebook**, `notebooks/exploratory_analysis.ipynb`.
+It imports only standard libraries (pandas, numpy, matplotlib, seaborn, scikit-learn, joblib), not the project's `src` code:
 
-This downloads the data if needed, cleans it, tunes the three models, compares them on the validation set,
-evaluates the chosen model **once** on the test set and saves `models/final_model.pkl` (the pipeline together with
-its name, parameters and scores). It is the only saved model, and it is the one the website uses.
-The notebook `notebooks/exploratory_analysis.ipynb` runs the same steps with the same classes and gives identical results.
-To re-run the notebook from the command line:
+1. Import libraries and set the paths, feature names and valid ranges
+2. Load the raw data from the three files already in `data/raw/`
+3. EDA: structure, data quality, class balance, distributions, outliers, sensors by occupancy, correlation, time patterns
+4. Preprocessing (saved to `data/processed/`)
+5. Split into X and y for the time-based training, validation and test sets
+6. Model training: three models tuned with `GridSearchCV` and `TimeSeriesSplit`
+7. Model evaluation on the validation set, against a majority-class baseline
+8. Model selection (highest F1, recall breaks ties) and one final evaluation on the untouched test set
+9. **Save `models/final_model.pkl`**: the fitted pipeline together with its name, parameters and scores
+
+That file is the only saved model, and it is the one the API loads. Open the notebook in Jupyter or VS Code and run
+all cells, or run it from the command line:
 
 ```bash
 cd notebooks
@@ -113,14 +119,18 @@ real rows from the training file. Clicking **Predict Occupancy** sends the value
 
 ### API
 
+The app loads the saved model `models/final_model.pkl` **once, when it starts**, and every prediction is made by that
+saved pipeline. The app never trains anything; to change the model, re-run the notebook and restart the app.
+
 | Method | URL | Purpose |
 |---|---|---|
 | GET | `/` | Home page |
-| GET | `/predict` | Prediction page |
-| POST | `/predict` (or `/api/predict`) | JSON in, prediction out |
+| GET | `/predict` | Prediction page (form) |
+| POST | `/predict` | JSON API: the five sensor values in, the prediction out (used by the form) |
 | GET | `/health` | `{"status": "healthy", "model_loaded": true}` |
 
-Status codes: **200** prediction returned, **400** missing/invalid values (the `fields` key says which), **503** model not loaded, **500** unexpected error.
+Status codes: **200** prediction returned, **400** missing/invalid values (the `fields` key says which),
+**503** model not loaded, **500** unexpected error.
 
 **Recorded requests to the running server** (`python run.py`, then `curl`):
 
@@ -154,10 +164,11 @@ POST /predict {"Temperature": "hot", "Humidity": 150, "Light": -5, "HumidityRati
 python -m pytest -v
 ```
 
-`tests/test_pipeline.py` has 21 tests. They cover valid input, missing values, invalid numbers, the `clean_dataset()` function,
+`tests/test_pipeline.py` has 22 tests. They cover valid input, missing values, invalid numbers, the `clean_dataset()` function,
 the evaluation (baseline F1 = 0, best-model selection), saving and loading the model, the `OccupancyPredictor` class
-(output format, real occupied/empty rows, missing model file) and the Flask routes.
-Last run: **21 passed**.
+(output format, real occupied/empty rows, missing model file) and every Flask route, including a check that the API's
+answers match predictions made directly with `final_model.pkl`.
+Last run: **22 passed**.
 
 ## 8. Method and results
 
